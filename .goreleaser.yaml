@@ -23,8 +23,8 @@ checksum:
 signs:
   - cmd: cosign
     artifacts: checksum
-    args: ["sign-blob", "--yes", "--output-signature=${signature}", "--output-certificate=${certificate}", "${artifact}"]
-    certificate: "${artifact}.pem"
+    signature: "${artifact}.sigstore.json"
+    args: ["sign-blob", "--yes", "--bundle=${signature}", "${artifact}"]
 release:
   draft: true
   prerelease: auto

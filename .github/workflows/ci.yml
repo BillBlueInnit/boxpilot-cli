@@ -13,8 +13,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
       - name: Verify and fetch the real core
@@ -33,7 +33,7 @@ jobs:
           gh release download "v$version" --repo SagerNet/sing-box --pattern "$file"
           echo "${sha#sha256:}  $file" | sha256sum --check
           if [[ "$RUNNER_OS" == Windows ]]; then
-            unzip -q "$file"
+            pwsh -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath '$file' -DestinationPath '.' -Force"
             echo "SING_BOX=$(cygpath -w "$PWD/sing-box-$version-windows-amd64/sing-box.exe")" >> "$GITHUB_ENV"
           else
             tar -xzf "$file"
@@ -45,8 +45,8 @@ jobs:
   cross:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
       - run: |
