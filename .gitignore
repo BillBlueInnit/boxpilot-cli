@@ -1,0 +1,11 @@
+/dist
+/out
+/data
+/boxpilot-cli
+/boxpilot-cli.exe
+*.test
+*.prof
+coverage.out
+*.log
+*.tmp
+.DS_Store

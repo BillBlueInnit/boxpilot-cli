@@ -1,0 +1,30 @@
+version: 2
+project_name: boxpilot-cli
+builds:
+  - main: ./cmd/boxpilot-cli
+    binary: boxpilot-cli
+    env: [CGO_ENABLED=0]
+    goos: [linux, windows, freebsd, openbsd]
+    goarch: [amd64, arm64]
+    ignore:
+      - {goos: freebsd, goarch: arm64}
+      - {goos: openbsd, goarch: arm64}
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{.Version}}"]
+archives:
+  - name_template: "{{ .ProjectName }}-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [LICENSE, README.md, README.zh-CN.md, README.ru.md, "docs/*"]
+checksum:
+  name_template: checksums.txt
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    args: ["sign-blob", "--yes", "--output-signature=${signature}", "--output-certificate=${certificate}", "${artifact}"]
+    certificate: "${artifact}.pem"
+release:
+  draft: true
+  prerelease: auto

@@ -1,0 +1,57 @@
+name: Go checks
+on:
+  push:
+    branches: ['**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Verify and fetch the real core
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=1.14.11
+          suffix=linux-amd64.tar.gz
+          if [[ "$RUNNER_OS" == Windows ]]; then suffix=windows-amd64.zip; fi
+          file="sing-box-$version-$suffix"
+          sha=$(gh api "repos/SagerNet/sing-box/releases/tags/v$version" --jq ".assets[] | select(.name==\"$file\") | .digest")
+          test -n "$sha"
+          cd "$RUNNER_TEMP"
+          gh release download "v$version" --repo SagerNet/sing-box --pattern "$file"
+          echo "${sha#sha256:}  $file" | sha256sum --check
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            unzip -q "$file"
+            echo "SING_BOX=$(cygpath -w "$PWD/sing-box-$version-windows-amd64/sing-box.exe")" >> "$GITHUB_ENV"
+          else
+            tar -xzf "$file"
+            echo "SING_BOX=$PWD/sing-box-$version-linux-amd64/sing-box" >> "$GITHUB_ENV"
+          fi
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: go build ./cmd/boxpilot-cli
+  cross:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: |
+          set -eu
+          test -z "$(gofmt -l cmd internal tests)"
+          for target in linux/amd64 linux/arm64 windows/amd64 windows/arm64 freebsd/amd64 openbsd/amd64; do
+            CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -o "$RUNNER_TEMP/bp-test" ./cmd/boxpilot-cli
+          done

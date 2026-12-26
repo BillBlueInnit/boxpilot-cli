@@ -1,0 +1,37 @@
+name: Isolated Linux TProxy
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  netns:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Prepare isolated test binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y nftables iptables iproute2
+          go build -o "$RUNNER_TEMP/bp" ./cmd/boxpilot-cli
+          go test -c -o "$RUNNER_TEMP/network.test" ./tests/netns
+          cd "$RUNNER_TEMP"
+          gh release download v1.14.11 -R SagerNet/sing-box -p sing-box-1.14.11-linux-amd64.tar.gz
+          echo "4ee312005becc6cdb9315508f42238d2908eac62cde895d2000aa278ec7feeec  sing-box-1.14.11-linux-amd64.tar.gz" | sha256sum -c -
+          tar -xzf sing-box-1.14.11-linux-amd64.tar.gz
+      - name: Test TCP, private DNS and timed rollback
+        run: |
+          set -euo pipefail
+          sudo modprobe nft_tproxy
+          sudo unshare --mount --net --pid --fork --mount-proc --kill-child /bin/sh -ec '
+            mount --make-rprivate /
+            mount -t tmpfs tmpfs /run
+            export BOXPILOT_ISOLATED_NETNS=1 BOXPILOT_TEST_IPV6=1 BOXPILOT_TEST_REPLY=1
+            export BOXPILOT_TEST_BIN="$1/bp" SING_BOX="$1/sing-box-1.14.11-linux-amd64/sing-box"
+            exec "$1/network.test" -test.v -test.timeout=120s
+          ' sh "$RUNNER_TEMP"
